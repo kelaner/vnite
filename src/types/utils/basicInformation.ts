@@ -89,6 +89,7 @@ export function readCredits(extra: Extra = []): Record<CreditField, string[]> {
         extra
           .filter((item) => aliases[field].includes(item.key.trim().toLowerCase()))
           .flatMap((item) => item.value)
+          .filter((value) => value.trim().length > 0)
       )
     ]
   }
@@ -98,6 +99,43 @@ export function readCredits(extra: Extra = []): Record<CreditField, string[]> {
 export function writeCredit(extra: Extra, field: CreditField, values: string[]): Extra {
   const rest = extra.filter((item) => !aliases[field].includes(item.key.trim().toLowerCase()))
   return values.length ? [...rest, { key: aliases[field][0], value: values }] : rest
+}
+
+export const CREDIT_FIELDS: CreditField[] = ['authors', 'illustrators', 'voiceActors']
+
+export function updateCredits(
+  extra: Extra,
+  original: Extra,
+  sources: Extra[],
+  fields: CreditField[],
+  strategy: 'replace' | 'merge' | 'append'
+): Extra {
+  let result = extra
+  const old = readCredits(original)
+  for (const field of CREDIT_FIELDS) {
+    let values = old[field]
+    let changed = false
+    if (fields.includes(field)) {
+      const candidates = sources.map((source) => readCredits(source)[field]).filter((v) => v.length)
+      if (candidates.length) {
+        changed = true
+        const incoming = readCredits(sources[0] || [])[field].length
+          ? candidates[0]
+          : candidates.flat()
+        values = strategy === 'replace' ? incoming : [...values, ...incoming]
+        if (strategy === 'merge') values = [...new Set(values)]
+      }
+    }
+    if (changed) {
+      result = writeCredit(result, field, values)
+    } else {
+      result = [
+        ...result.filter((item) => !aliases[field].includes(item.key.trim().toLowerCase())),
+        ...original.filter((item) => aliases[field].includes(item.key.trim().toLowerCase()))
+      ]
+    }
+  }
+  return result
 }
 
 export function findDlsiteId(sites: { url: string }[] = []): string {

@@ -16,7 +16,12 @@ import { tryUpscaleGameImage } from '~/features/game'
 import { scraperManager, type GameMetadataAggregationResult } from '~/features/scraper'
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
-import { markSourceRecent } from '@appTypes/utils/basicInformation'
+import {
+  CREDIT_FIELDS,
+  markSourceRecent,
+  readCredits,
+  updateCredits
+} from '@appTypes/utils/basicInformation'
 import { mergeExtraInformation } from './extraMerge'
 
 type SupplementalMetadataField =
@@ -312,6 +317,9 @@ export async function updateGameMetadata({
           'originalName',
           'releaseDate',
           'description',
+          'authors',
+          'illustrators',
+          'voiceActors',
           'developers',
           'publishers',
           'genres',
@@ -421,9 +429,16 @@ export async function updateGameMetadata({
 
     // Update metadata object
     const updatedMetadata = { ...gameDoc.metadata }
+    const originalExtra = gameDoc.metadata.extra || []
+    const originalCredits = readCredits(originalExtra)
+    const creditSources = [baseMetadata.extra || []]
 
     // Determine which fields need to be updated in the case of missing fields
     if (updateMissingOnly) {
+      CREDIT_FIELDS.forEach((field) => {
+        if (!originalCredits[field].length) fieldsToUpdate.push(field)
+      })
+
       if (gameDoc.record.score === -1) {
         fieldsToUpdate.push('score')
       }
@@ -468,6 +483,9 @@ export async function updateGameMetadata({
         fieldsToUpdate.push('relatedSites')
       }
     }
+    const selectedCredits = CREDIT_FIELDS.filter(
+      (field) => updateAll || fieldsToUpdate.includes(field)
+    )
 
     // Update base metadata object
     if (updateAll) {
@@ -487,6 +505,7 @@ export async function updateGameMetadata({
       fieldsToUpdate.forEach((field) => {
         if (
           !specialFetchFields.includes(field) &&
+          !CREDIT_FIELDS.some((credit) => credit === field) &&
           !imageFields.some((imageField) => imageField === field) &&
           baseMetadata[field] !== undefined
         ) {
@@ -521,6 +540,7 @@ export async function updateGameMetadata({
     // Step 2: Process special fields (description, tags, extra)
     // Prepare a list of special fields that need to be fetched
     const needFetchSpecialFields: SupplementalMetadataField[] = []
+    if (selectedCredits.length) needFetchSpecialFields.push('extra')
 
     // Process description field
     if (updateAll || fieldsToUpdate.includes('description')) {
@@ -570,7 +590,7 @@ export async function updateGameMetadata({
         }
       } else {
         // If the primary data source does not have extra information, it needs to be fetched
-        needFetchSpecialFields.push('extra')
+        if (!needFetchSpecialFields.includes('extra')) needFetchSpecialFields.push('extra')
       }
     }
 
@@ -719,6 +739,11 @@ export async function updateGameMetadata({
               : []
           )
         }
+        creditSources.push(
+          ...specialResultsMap.extra
+            .filter((item) => item.dataSource !== dataSource)
+            .map((item) => item.extra)
+        )
 
         // Process additional fetched descriptions
         if (specialResultsMap.description) {
@@ -770,7 +795,11 @@ export async function updateGameMetadata({
         }
 
         // Process additional fetched extra information
-        if (specialResultsMap.extra) {
+        if (
+          (updateAll || fieldsToUpdate.includes('extra')) &&
+          !baseMetadata.extra?.length &&
+          specialResultsMap.extra
+        ) {
           const extraInfo = specialResultsMap.extra
           if (extraInfo && extraInfo.length > 0) {
             // Add new data according to the merge strategy
@@ -896,6 +925,14 @@ export async function updateGameMetadata({
         }
       }
     }
+
+    updatedMetadata.extra = updateCredits(
+      updatedMetadata.extra || [],
+      originalExtra,
+      creditSources,
+      selectedCredits,
+      mergeStrategy
+    )
 
     // Update game document
     gameDoc.metadata = updatedMetadata

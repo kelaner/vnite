@@ -213,17 +213,19 @@ export function InformationCard({
             <div>{ids.map((item) => item.id + '(' + item.name + ')').join(', ')}</div>
           </>
         )}
-        {(['authors', 'illustrators', 'voiceActors'] as CreditField[]).map((field) => (
-          <React.Fragment key={field}>
-            <div
-              className="select-none cursor-pointer"
-              onClick={() => copyWithToast(credits[field].join(', '))}
-            >
-              {t('detail.overview.information.fields.' + field)}
-            </div>
-            <div>{credits[field].join(', ') || t('detail.overview.information.empty')}</div>
-          </React.Fragment>
-        ))}
+        {(['authors', 'illustrators', 'voiceActors'] as CreditField[])
+          .filter((field) => credits[field].length > 0)
+          .map((field) => (
+            <React.Fragment key={field}>
+              <div
+                className="select-none cursor-pointer"
+                onClick={() => copyWithToast(credits[field].join(', '))}
+              >
+                {t('detail.overview.information.fields.' + field)}
+              </div>
+              <div>{credits[field].join(', ') || t('detail.overview.information.empty')}</div>
+            </React.Fragment>
+          ))}
 
         {/* developers */}
         <div

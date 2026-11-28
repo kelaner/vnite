@@ -395,7 +395,11 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
                           (field === '#all' || field === '#missing') && 'font-bold'
                         )}
                       >
-                        {t(`updater.fields.${field}`)}
+                        {t(`updater.fields.${field}`, {
+                          defaultValue: t(`detail.overview.information.fields.${field}`, {
+                            defaultValue: field
+                          })
+                        })}
                       </Label>
                     </div>
                   ))}

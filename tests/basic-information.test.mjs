@@ -9,6 +9,67 @@ import {
   markSourceRecent
 } from '../src/types/utils/basicInformation.ts'
 import { selectUpdateSource, filterCreditExtras } from '../src/types/utils/basicInformation.ts'
+import { updateCredits } from '../src/types/utils/basicInformation.ts'
+
+test('blank credit values are treated as missing', () => {
+  assert.deepEqual(readCredits([{ key: '作者', value: ['', '   '] }]).authors, [])
+})
+
+test('updates selected credits while preserving other credits and extra fields', () => {
+  const old = [
+    { key: '作者', value: ['A'] },
+    { key: '原画', value: ['P'] },
+    { key: '音乐', value: ['M'] }
+  ]
+  const result = updateCredits(
+    old,
+    old,
+    [
+      [
+        { key: 'author', value: ['B'] },
+        { key: '声优', value: ['V'] }
+      ]
+    ],
+    ['authors'],
+    'merge'
+  )
+  assert.deepEqual(readCredits(result), {
+    authors: ['A', 'B'],
+    illustrators: ['P'],
+    voiceActors: []
+  })
+  assert.deepEqual(filterCreditExtras(result), [{ key: '音乐', value: ['M'] }])
+})
+
+test('credit replacement keeps old values when all sources are empty and uses fallback per field', () => {
+  const old = [
+    { key: '作者', value: ['A'] },
+    { key: '原画', value: ['P'] }
+  ]
+  const result = updateCredits(
+    old,
+    old,
+    [[{ key: '作者', value: ['B'] }], [{ key: '原画', value: ['Q'] }]],
+    ['authors', 'illustrators', 'voiceActors'],
+    'replace'
+  )
+  assert.deepEqual(readCredits(result), { authors: ['B'], illustrators: ['Q'], voiceActors: [] })
+  assert.deepEqual(readCredits(updateCredits(old, old, [[]], ['authors'], 'replace')).authors, [
+    'A'
+  ])
+})
+
+test('credit append includes values from all fallback sources and preserves duplicates', () => {
+  const result = updateCredits(
+    [{ key: '作者', value: ['A'] }],
+    [{ key: '作者', value: ['A'] }],
+    [[], [{ key: '作者', value: ['B'] }], [{ key: '作者', value: ['C', 'B'] }]],
+    ['authors'],
+    'append'
+  )
+  assert.deepEqual(readCredits(result).authors, ['A', 'B', 'C'])
+  assert.deepEqual(result.find((item) => item.key === '作者')?.value, ['A', 'B', 'C', 'B'])
+})
 
 test('updates prefer the first displayed ID and fall back to the default source', () => {
   const ids = [

@@ -2,7 +2,7 @@ name: Release v4.15.0 Metadata
 on:
   push:
     tags:
-      - v4.15.0-metadata-3
+      - v4.15.0-metadata-4
 permissions:
   contents: write
 jobs:
@@ -32,4 +32,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create $env:GITHUB_REF_NAME dist/vnite-4.15.0-setup.exe dist/vnite-4.15.0-setup.exe.blockmap --target $env:GITHUB_SHA --title 'Vnite 4.15.0 - Metadata 3' --notes 'Improves metadata merging, credit display, source selection and DLsite background extraction. Windows installer is unsigned.'
+        run: gh release create $env:GITHUB_REF_NAME dist/vnite-4.15.0-setup.exe dist/vnite-4.15.0-setup.exe.blockmap --target $env:GITHUB_SHA --title 'Vnite 4.15.0 - Metadata 4' --notes 'Improves metadata merging, credit display, source selection and DLsite background extraction. Windows installer is unsigned.'

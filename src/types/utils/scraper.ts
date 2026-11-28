@@ -111,6 +111,9 @@ export type GameMetadataField =
   | 'originalName'
   | 'releaseDate'
   | 'description'
+  | 'authors'
+  | 'illustrators'
+  | 'voiceActors'
 
   // Rating
   | 'score'
@@ -141,6 +144,9 @@ export const AllGameMetadataUpdateFields: (GameMetadataField | GameMetadataUpdat
   'originalName',
   'releaseDate',
   'description',
+  'authors',
+  'illustrators',
+  'voiceActors',
   'developers',
   'publishers',
   'genres',
