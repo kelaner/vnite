@@ -15,6 +15,10 @@ interface SearchInformationDialogProps {
   onClose: () => void
   gameTitle: string
   onSelect: (information: {
+    dlsiteId?: string
+    authors?: string[]
+    illustrators?: string[]
+    voiceActors?: string[]
     name?: string
     originalName?: string
     releaseDate?: string
@@ -24,6 +28,10 @@ interface SearchInformationDialogProps {
     platforms?: string[]
   }) => void
   initialInformation?: {
+    dlsiteId?: string
+    authors?: string[]
+    illustrators?: string[]
+    voiceActors?: string[]
     name?: string
     originalName?: string
     releaseDate?: string
@@ -203,6 +211,36 @@ export function SearchInformationDialog({
                     )}
 
                     {/* Array Fields */}
+                    {(['dlsiteId', 'authors', 'illustrators', 'voiceActors'] as const).map(
+                      (field) => {
+                        const value = source.information[field]
+                        if (!value?.length) return null
+                        return (
+                          <div key={field} className="space-y-1">
+                            <div className="font-medium text-sm">
+                              {field === 'dlsiteId'
+                                ? 'ID'
+                                : t('detail.overview.information.fields.' + field)}
+                            </div>
+                            <div
+                              className={cn(
+                                'text-xs cursor-pointer rounded px-2 py-1 inline-block',
+                                isFieldSelected(field, value)
+                                  ? 'bg-accent text-accent-foreground'
+                                  : 'bg-muted'
+                              )}
+                              onClick={() => handleFieldSelect(field, value)}
+                            >
+                              {Array.isArray(value)
+                                ? value.join(', ')
+                                : field === 'dlsiteId'
+                                  ? value + '(DLsite)'
+                                  : value}
+                            </div>
+                          </div>
+                        )
+                      }
+                    )}
                     {source.information.developers && source.information.developers.length > 0 && (
                       <div className="space-y-1">
                         <div className="font-medium text-sm">

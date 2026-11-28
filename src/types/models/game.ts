@@ -51,6 +51,8 @@ export interface gameDoc {
       url: string
     }[]
     steamId: string
+    dlsiteId: string
+    sourceIdOrder: string[]
     vndbId: string
     igdbId: string
     ymgalId: string
@@ -237,6 +239,8 @@ export const DEFAULT_GAME_VALUES: Readonly<gameDoc> = {
     tags: [] as string[],
     relatedSites: [] as { label: string; url: string }[],
     steamId: '',
+    dlsiteId: '',
+    sourceIdOrder: [],
     vndbId: '',
     igdbId: '',
     ymgalId: '',

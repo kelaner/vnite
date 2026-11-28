@@ -4,6 +4,7 @@ import type { Get, Paths } from 'type-fest'
 import { create, StoreApi, UseBoundStore } from 'zustand'
 import { syncTo } from '../utils'
 import { type GameMetaInfo, useGameRegistry } from './gameRegistry'
+import { markSourceRecent } from '@appTypes/utils/basicInformation'
 
 // Type definitions for individual game stores
 export interface SingleGameState {
@@ -89,6 +90,13 @@ export function getGameStore(gameId: string): GameStore {
 
         // Updating local data
         setValueByPath(currentData, path, value)
+        const idMatch = String(path).match(/^metadata\.([^.]+)Id$/)
+        if (idMatch && typeof value === 'string' && value.trim()) {
+          currentData.metadata.sourceIdOrder = markSourceRecent(
+            currentData.metadata.sourceIdOrder,
+            idMatch[1]
+          )
+        }
         set({ data: currentData })
 
         // Updating the metadata index

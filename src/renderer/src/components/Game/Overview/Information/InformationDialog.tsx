@@ -8,6 +8,7 @@ import { Input } from '@ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/tooltip'
 import { useGameState } from '~/hooks'
 import { cn } from '~/utils'
+import { readCredits, writeCredit, type CreditField } from '@appTypes/utils/basicInformation'
 
 export function InformationDialog({
   gameId,
@@ -25,6 +26,8 @@ export function InformationDialog({
     true
   )
   const [sortName, setSortName, saveSortName] = useGameState(gameId, 'metadata.sortName', true)
+  const [extra, setExtra, saveExtra] = useGameState(gameId, 'metadata.extra', true)
+  const credits = readCredits(extra)
   const [name, setName, saveName] = useGameState(gameId, 'metadata.name', true)
   const [developers, setDevelopers, saveDevelopers] = useGameState(
     gameId,
@@ -47,6 +50,7 @@ export function InformationDialog({
     | 'originalName'
     | 'name'
     | 'sortName'
+    | 'extra'
     | 'developers'
     | 'publishers'
     | 'releaseDate'
@@ -68,6 +72,9 @@ export function InformationDialog({
           break
         case 'sortName':
           await saveSortName()
+          break
+        case 'extra':
+          await saveExtra()
           break
         case 'developers':
           await saveDevelopers()
@@ -140,6 +147,22 @@ export function InformationDialog({
             className={cn('text-sm')}
           />
           {/* Developers */}
+          {(['authors', 'illustrators', 'voiceActors'] as CreditField[]).map((field) => (
+            <div key={field} className="contents">
+              <div className="whitespace-nowrap select-none">
+                {t('detail.overview.information.fields.' + field)}
+              </div>
+              <ArrayInput
+                value={credits[field]}
+                onChange={(value) => {
+                  activeFieldRef.current = 'extra'
+                  setExtra(writeCredit(extra, field, value))
+                }}
+                onBlur={saveExtra}
+                placeholder={t('detail.overview.information.empty')}
+              />
+            </div>
+          ))}
           <div className={cn('whitespace-nowrap select-none justify-self-start')}>
             {t('detail.overview.information.fields.developers')}
           </div>

@@ -1,11 +1,20 @@
 import { SeparatorDashed } from '@ui/separator-dashed'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGameState } from '~/hooks'
 import { cn, copyWithToast } from '~/utils'
 import { FilterAdder } from '../../FilterAdder'
 import { useGameDetailStore } from '../../store'
 import { SearchInformationDialog } from './SearchInformationDialog'
+import { ipcManager } from '~/app/ipc'
+import {
+  DEFAULT_ID_SOURCES,
+  getSourceIds,
+  findDlsiteId,
+  readCredits,
+  writeCredit,
+  type CreditField
+} from '@appTypes/utils/basicInformation'
 
 export function InformationCard({
   gameId,
@@ -18,6 +27,27 @@ export function InformationCard({
   const [originalName, setOriginalName] = useGameState(gameId, 'metadata.originalName')
   const [name, setName] = useGameState(gameId, 'metadata.name')
   const [sortName] = useGameState(gameId, 'metadata.sortName')
+  const [storedDlsiteId, setDlsiteId] = useGameState(gameId, 'metadata.dlsiteId')
+  const [metadata] = useGameState(gameId, 'metadata')
+  const [relatedSites] = useGameState(gameId, 'metadata.relatedSites')
+  const [extra, setExtra] = useGameState(gameId, 'metadata.extra')
+  const dlsiteId = storedDlsiteId || findDlsiteId(relatedSites)
+  const [sources, setSources] = useState(DEFAULT_ID_SOURCES)
+  useEffect(() => {
+    void ipcManager
+      .invoke('scraper:get-provider-infos-with-capabilities', ['getGameMetadata'])
+      .then((providers) => {
+        setSources([
+          ...providers,
+          ...DEFAULT_ID_SOURCES.filter(
+            (source) => !providers.some((provider) => provider.id === source.id)
+          )
+        ])
+      })
+      .catch(() => {})
+  }, [])
+  const ids = getSourceIds({ ...metadata, dlsiteId }, sources)
+  const credits = readCredits(extra)
   const [developers, setDevelopers] = useGameState(gameId, 'metadata.developers')
   const [publishers, setPublishers] = useGameState(gameId, 'metadata.publishers')
   const [releaseDate, setReleaseDate] = useGameState(gameId, 'metadata.releaseDate')
@@ -30,6 +60,10 @@ export function InformationCard({
     const fields = {
       originalName: t('detail.overview.information.fields.originalName'),
       name: t('detail.overview.information.fields.localizedName'),
+      ids: 'ID',
+      authors: t('detail.overview.information.fields.authors'),
+      illustrators: t('detail.overview.information.fields.illustrators'),
+      voiceActors: t('detail.overview.information.fields.voiceActors'),
       developers: t('detail.overview.information.fields.developers'),
       publishers: t('detail.overview.information.fields.publishers'),
       releaseDate: t('detail.overview.information.fields.releaseDate'),
@@ -41,6 +75,8 @@ export function InformationCard({
       Object.entries({
         originalName,
         name,
+        ...(ids.length ? { ids: ids.map((item) => item.id + '(' + item.name + ')') } : {}),
+        ...credits,
         developers,
         publishers,
         releaseDate,
@@ -53,6 +89,10 @@ export function InformationCard({
   }
 
   const handleSelectInformation = (information: {
+    dlsiteId?: string
+    authors?: string[]
+    illustrators?: string[]
+    voiceActors?: string[]
     name?: string
     originalName?: string
     releaseDate?: string
@@ -61,6 +101,16 @@ export function InformationCard({
     genres?: string[]
     platforms?: string[]
   }): void => {
+    if (information.dlsiteId) void setDlsiteId(information.dlsiteId)
+    let updatedExtra = extra
+    for (const field of ['authors', 'illustrators', 'voiceActors'] as CreditField[]) {
+      if (
+        information[field] !== undefined &&
+        JSON.stringify(information[field]) !== JSON.stringify(credits[field])
+      )
+        updatedExtra = writeCredit(updatedExtra, field, information[field]!)
+    }
+    if (updatedExtra !== extra) void setExtra(updatedExtra)
     if (information.name !== undefined) {
       // Update name if provided
       setName(information.name)
@@ -138,13 +188,42 @@ export function InformationCard({
         </div>
 
         {/* sortName */}
-        <div
-          className={cn('select-none cursor-pointer max-w-[100px]')}
-          onClick={() => copyWithToast(sortName)}
-        >
-          {t('detail.overview.information.fields.sortName')}
-        </div>
-        <div>{sortName === '' ? t('detail.overview.information.empty') : sortName}</div>
+        {sortName.trim() && (
+          <>
+            <div
+              className={cn('select-none cursor-pointer max-w-[100px]')}
+              onClick={() => copyWithToast(sortName)}
+            >
+              {t('detail.overview.information.fields.sortName')}
+            </div>
+            <div>{sortName}</div>
+          </>
+        )}
+
+        {ids.length > 0 && (
+          <>
+            <div
+              className="select-none cursor-pointer"
+              onClick={() =>
+                copyWithToast(ids.map((item) => item.id + '(' + item.name + ')').join(', '))
+              }
+            >
+              ID
+            </div>
+            <div>{ids.map((item) => item.id + '(' + item.name + ')').join(', ')}</div>
+          </>
+        )}
+        {(['authors', 'illustrators', 'voiceActors'] as CreditField[]).map((field) => (
+          <React.Fragment key={field}>
+            <div
+              className="select-none cursor-pointer"
+              onClick={() => copyWithToast(credits[field].join(', '))}
+            >
+              {t('detail.overview.information.fields.' + field)}
+            </div>
+            <div>{credits[field].join(', ') || t('detail.overview.information.empty')}</div>
+          </React.Fragment>
+        ))}
 
         {/* developers */}
         <div
@@ -254,6 +333,8 @@ export function InformationCard({
         gameTitle={originalName || name}
         onSelect={handleSelectInformation}
         initialInformation={{
+          dlsiteId,
+          ...credits,
           name,
           originalName,
           releaseDate,

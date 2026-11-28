@@ -79,6 +79,10 @@ export type GameRelatedSitesList = {
 export type GameInformationList = {
   dataSource: string
   information: {
+    dlsiteId?: string
+    authors?: string[]
+    illustrators?: string[]
+    voiceActors?: string[]
     name?: string
     originalName?: string
     releaseDate?: string

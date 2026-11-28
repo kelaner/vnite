@@ -13,6 +13,7 @@ import {
   ScraperIdentifier
 } from '@appTypes/utils'
 import { Transformer } from '~/features/transformer'
+import { findDlsiteId, readCredits } from '@appTypes/utils/basicInformation'
 import { ScraperError, logScraperError } from '../errors'
 import {
   GameMetadataAggregationField,
@@ -479,12 +480,16 @@ export class ScraperManager {
         'developers',
         'publishers',
         'genres',
-        'platforms'
+        'platforms',
+        'extra',
+        'relatedSites'
       ])
       const candidates = metadataList
         .map(({ dataSource, metadata }) => ({
           dataSource,
           information: {
+            ...readCredits(metadata.extra),
+            dlsiteId: findDlsiteId(metadata.relatedSites) || undefined,
             name: metadata.name || undefined,
             originalName: metadata.originalName || undefined,
             releaseDate: metadata.releaseDate || undefined,
@@ -507,6 +512,10 @@ export class ScraperManager {
             info &&
             (info.name ||
               info.originalName ||
+              info.dlsiteId ||
+              info.authors?.length ||
+              info.illustrators?.length ||
+              info.voiceActors?.length ||
               info.releaseDate ||
               (info.developers && info.developers.length > 0) ||
               (info.publishers && info.publishers.length > 0) ||

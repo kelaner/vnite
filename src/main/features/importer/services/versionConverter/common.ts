@@ -33,6 +33,7 @@ interface V2GameMetadata {
     url: string
   }[]
   steamId?: string
+  dlsiteId?: string
   vndbId?: string
   igdbId?: string
   ymgalId?: string
@@ -273,6 +274,8 @@ async function convertGame(gameId: string, gamePath: string): Promise<void> {
         tags: metadata.tags || [],
         relatedSites: metadata.relatedSites || [],
         steamId: metadata.steamId || '',
+        dlsiteId: metadata.dlsiteId || '',
+        sourceIdOrder: [],
         vndbId: metadata.vndbId || '',
         igdbId: metadata.igdbId || '',
         ymgalId: metadata.ymgalId || '',

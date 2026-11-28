@@ -1,5 +1,7 @@
 import { ScraperProvider } from '../../services/types'
 import { GameList, GameMetadata, ScraperIdentifier } from '@appTypes/utils'
+import { createScraperFetch } from '../../request'
+import { getDlsiteIconUrl } from './icon'
 import {
   searchDlsiteGames,
   getDlsiteMetadata,
@@ -48,6 +50,25 @@ export const dlsiteProvider: ScraperProvider = {
 
   async getGameScore(identifier: ScraperIdentifier): Promise<number | null> {
     return await getDlsiteScore(identifier)
+  },
+
+  async getGameIcons(identifier: ScraperIdentifier): Promise<string[]> {
+    const id =
+      identifier.type === 'id'
+        ? identifier.value
+        : (await searchDlsiteGames(identifier.value))[0]?.id
+    if (!id) return []
+    const workId = id.trim().toUpperCase()
+    const cover = await getGameCover(workId)
+    const icon = await getDlsiteIconUrl(cover, workId, async (url) => {
+      try {
+        const response = await createScraperFetch()(url, { method: 'HEAD' })
+        return response.headers.get('content-type')?.startsWith('image/') ?? false
+      } catch {
+        return false
+      }
+    })
+    return icon ? [icon] : []
   },
 
   async getGameCovers(identifier: ScraperIdentifier): Promise<string[]> {

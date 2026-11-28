@@ -67,7 +67,7 @@ function processBangumiStaffData(
         // Split by common separators in Bangumi data
         staffNames = item.value.split(/[、,，]/)
       } else if (Array.isArray(item.value)) {
-        staffNames = item.value
+        staffNames = item.value.map((entry) => (typeof entry === 'string' ? entry : entry?.v || ''))
       }
 
       // Process each staff name
@@ -250,7 +250,23 @@ export async function getBangumiMetadata(gameId: string): Promise<GameMetadata |
       { label: 'Bangumi', url: `https://bgm.tv/subject/${gameId}` }
     ],
     tags: game.tags?.map((tag) => tag.name) || [],
-    extra: staffData
+    extra: [
+      ...staffData,
+      ...(game.infobox || [])
+        .filter((item) => ['作者', '作家', '原作', '声优', '声優', '配音'].includes(item.key))
+        .map((item) => ({
+          key: item.key,
+          value: (typeof item.value === 'string'
+            ? item.value.split(/[、,，]/)
+            : Array.isArray(item.value)
+              ? item.value.map((entry) => (typeof entry === 'string' ? entry : entry?.v || ''))
+              : []
+          )
+            .map((value: string) => value.trim())
+            .filter(Boolean)
+        }))
+        .filter((item) => item.value.length > 0)
+    ]
   }
 }
 

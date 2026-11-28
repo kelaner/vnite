@@ -16,6 +16,7 @@ import { tryUpscaleGameImage } from '~/features/game'
 import { scraperManager, type GameMetadataAggregationResult } from '~/features/scraper'
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
+import { markSourceRecent } from '@appTypes/utils/basicInformation'
 
 type SupplementalMetadataField =
   | 'description'
@@ -336,7 +337,7 @@ export async function updateGameMetadata({
     } = options
 
     // Image-related fields
-    const imageFields: GameMetadataField[] = ['cover', 'background', 'logo', 'icon']
+    const imageFields = ['cover', 'background', 'logo', 'icon'] as const
 
     // Fields that need to be fetched via additional API calls
     const specialFetchFields: GameMetadataField[] = [
@@ -364,6 +365,15 @@ export async function updateGameMetadata({
 
     // Prepare image fetching tasks
     const imageFetchTasks: Array<{ type: GameMetadataField; promise: Promise<string[]> }> = []
+
+    if (updateImages && updateMissingOnly && !updateAll) {
+      const existingImages = await Promise.all(
+        imageFields.map((field) => GameDBManager.getGameImage(dbId, field))
+      )
+      imageFields.forEach((field, index) => {
+        if (!existingImages[index]) fieldsToUpdate.push(field)
+      })
+    }
 
     // Fetch different types of images as needed
     if (updateImages) {
@@ -394,23 +404,6 @@ export async function updateGameMetadata({
                   type: 'id',
                   value: dataSourceId
                 })
-              })
-            } else if (imageField === 'logo' || imageField === 'icon') {
-              // Special handling for logo and icon, use steamgriddb as an alternative
-              const alternativeSource = 'steamgriddb'
-              const alternativeMethod = imageField === 'logo' ? 'getGameLogos' : 'getGameIcons'
-
-              imageFetchTasks.push({
-                type: imageField,
-                promise: scraperManager[alternativeMethod](
-                  alternativeSource,
-                  dataSource === 'steam'
-                    ? { type: 'id', value: dataSourceId }
-                    : {
-                        type: 'name',
-                        value: baseMetadata.originalName || baseMetadata.name
-                      }
-                )
               })
             }
           }
@@ -486,7 +479,7 @@ export async function updateGameMetadata({
       const basicFields = Object.keys(baseMetadata).filter(
         (key) =>
           !specialFetchFields.includes(key as GameMetadataField) &&
-          !imageFields.includes(key as GameMetadataField)
+          !imageFields.some((field) => field === key)
       )
 
       basicFields.forEach((key) => {
@@ -498,7 +491,7 @@ export async function updateGameMetadata({
       fieldsToUpdate.forEach((field) => {
         if (
           !specialFetchFields.includes(field) &&
-          !imageFields.includes(field) &&
+          !imageFields.some((imageField) => imageField === field) &&
           baseMetadata[field] !== undefined
         ) {
           // Apply merge strategy for array fields
@@ -520,6 +513,7 @@ export async function updateGameMetadata({
       })
     }
 
+    updatedMetadata.sourceIdOrder = markSourceRecent(updatedMetadata.sourceIdOrder, dataSource)
     // Ensure ID field always exists
     updatedMetadata[`${dataSource}Id`] = dataSourceId
 

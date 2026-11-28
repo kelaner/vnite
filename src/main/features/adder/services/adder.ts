@@ -181,6 +181,7 @@ export async function addGameToDB({
       ...gameDoc.metadata,
       ...metadata,
       originalName: metadata.originalName ?? '',
+      sourceIdOrder: [dataSource],
       [`${dataSource}Id`]: dataSourceId
     }
 
@@ -256,18 +257,7 @@ export async function addGameToDB({
           return []
         })
     } else {
-      // Use fallback data source steamgriddb to fetch icons
-      imagePromises.icons = scraperManager
-        .getGameIcons(
-          'steamgriddb',
-          dataSource === 'steam'
-            ? { type: 'id', value: dataSourceId }
-            : { type: 'name', value: metadata.originalName || metadata.name }
-        )
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game icons', 'warn')
-          return []
-        })
+      imagePromises.icons = Promise.resolve([])
     }
 
     // Choose the method to fetch logos based on data source capabilities
@@ -283,18 +273,7 @@ export async function addGameToDB({
           return []
         })
     } else {
-      // Use fallback data source steamgriddb to fetch logos
-      imagePromises.logos = scraperManager
-        .getGameLogos(
-          'steamgriddb',
-          dataSource === 'steam'
-            ? { type: 'id', value: dataSourceId }
-            : { type: 'name', value: metadata.originalName || metadata.name }
-        )
-        .catch((err) => {
-          logScraperError(err, 'aggregate', 'optional game logos', 'warn')
-          return []
-        })
+      imagePromises.logos = Promise.resolve([])
     }
 
     // Fetch all image resources and the optional score in parallel

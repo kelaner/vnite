@@ -564,6 +564,10 @@ export class Transformer {
           info &&
           (info.name ||
             info.originalName ||
+            info.dlsiteId ||
+            info.authors?.length ||
+            info.illustrators?.length ||
+            info.voiceActors?.length ||
             info.releaseDate ||
             (info.developers && info.developers.length > 0) ||
             (info.publishers && info.publishers.length > 0) ||

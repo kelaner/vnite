@@ -3,6 +3,8 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { ipcManager } from '~/app/ipc'
 import { useConfigStore } from '~/stores'
+import { getGameStore } from '~/stores/game/gameStoreFactory'
+import { chooseSourceId, getSourceIds, findDlsiteId } from '@appTypes/utils/basicInformation'
 
 export type DataSource = 'vndb' | 'igdb' | 'steam' | 'bangumi' | 'ymgal' | 'dlsite' | string
 
@@ -101,6 +103,20 @@ export const useGameAdderStore = create<GameAdderState>((set, get) => ({
       if (get().sessionId !== sessionId) return
       set({ providers })
       const { draft, updateDraft } = get()
+      if (draft.dbId && draft.dataSource === dataSource && !draft.dataSourceId) {
+        const metadata = getGameStore(draft.dbId).getState().getData()?.metadata
+        if (metadata) {
+          const ids = getSourceIds(
+            { ...metadata, dlsiteId: metadata.dlsiteId || findDlsiteId(metadata.relatedSites) },
+            providers
+          )
+          const selected = chooseSourceId(ids, draft.dataSource)
+          if (selected && !draft.dataSourceId) {
+            updateDraft({ dataSource: selected.source, dataSourceId: selected.id })
+            return
+          }
+        }
+      }
       // Fall back to an available provider, preserving the no-source option for new games.
       if (
         (draft.dataSource !== 'none' || draft.dbId) &&
@@ -135,7 +151,19 @@ export const useGameAdderStore = create<GameAdderState>((set, get) => ({
 
     const draft = { ...state.draft, ...patch }
     const sourceChanged = draft.dataSource !== state.draft.dataSource
-    if (sourceChanged) draft.dataSourceId = patch.dataSourceId ?? ''
+    if (sourceChanged) {
+      const metadata = draft.dbId
+        ? getGameStore(draft.dbId).getState().getData()?.metadata
+        : undefined
+      const ids = metadata
+        ? getSourceIds(
+            { ...metadata, dlsiteId: metadata.dlsiteId || findDlsiteId(metadata.relatedSites) },
+            state.providers || []
+          )
+        : []
+      draft.dataSourceId =
+        patch.dataSourceId ?? ids.find((item) => item.source === draft.dataSource)?.id ?? ''
+    }
     // Search results belong to the selected data source.
     set({
       draft,

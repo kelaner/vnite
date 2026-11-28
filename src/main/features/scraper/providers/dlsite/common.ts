@@ -7,6 +7,7 @@ import { isHttpError, logScraperError } from '../../errors'
 import { createScraperFetch, readScraperJson } from '../../request'
 import { extractReleaseDateWithLibrary } from './i18n'
 import { DLsiteRatingResponse } from './types'
+import { getDlsiteMainImage } from './icon'
 
 const fetch = createScraperFetch()
 
@@ -270,14 +271,22 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
   const genres: string[] = []
   const extra: { key: string; value: string[] }[] = []
 
-  $('.c-productInfo__key').each((_, element) => {
+  $('.c-productInfo__key, th').each((_, element) => {
     const label = $(element).text().trim()
-    const value = $(element).next('dd')
-    const values = value
+    const value = $(element).next('dd, td')
+    let values = value
       .find('a')
       .map((_, link) => $(link).text().trim())
       .get()
       .filter(Boolean)
+    if (!values.length && value.text().trim()) {
+      values = value
+        .text()
+        .trim()
+        .split(/[、,，]/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+    }
     if (label === '分类' || label === 'ジャンル' || label === 'Genre') tags.push(...values)
     if (label === workTypeTerm) {
       genres.push(...values)
@@ -290,8 +299,11 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
       插画: 'illustration',
       イラスト: 'illustration',
       Illustration: 'illustration',
+      原画: 'illustration',
+      插畫: 'illustration',
       声优: 'voice',
       声優: 'voice',
+      聲優: 'voice',
       Voice: 'voice'
     }
     const role = roles[label]
@@ -471,19 +483,15 @@ export async function getGameCover(dlsiteId: string): Promise<string> {
     let mainImg = ''
 
     // Search for all image elements
-    $('img[srcset], source[srcset]').each((_, element) => {
-      const srcset = $(element).attr('srcset') || ''
-      if (srcset.includes('img_main') && !mainImg) {
-        mainImg = srcset
+    $('img[srcset], source[srcset], img[src]').each((_, element) => {
+      const srcset = $(element).attr('srcset') || $(element).attr('src') || ''
+      if (!mainImg) {
+        mainImg = getDlsiteMainImage(srcset)
       }
     })
 
     // If an image containing img_main was found
     if (mainImg) {
-      // Fix protocol-relative URL
-      if (mainImg.startsWith('//')) {
-        return `https:${mainImg}`
-      }
       return mainImg
     }
 

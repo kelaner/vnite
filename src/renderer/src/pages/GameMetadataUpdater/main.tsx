@@ -33,12 +33,15 @@ import { UpscaleConfigControl } from '~/components/utils/UpscaleConfigControl'
 import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
 import { useGameMetadataUpdaterStore } from './store'
+import { getGameStore } from '~/stores/game/gameStoreFactory'
+import { chooseSourceId, findDlsiteId, getSourceIds } from '@appTypes/utils/basicInformation'
 
 export function GameMetadataUpdaterDialog(): React.JSX.Element {
   const {
     open,
     gameIds,
     dataSourceId,
+    setDataSourceId,
     backgroundUrl,
     enableUpscale,
     setEnableUpscale,
@@ -124,6 +127,29 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
   }, [])
 
   const isBatchMode = gameIds.length > 1
+  useEffect(() => {
+    if (!open || gameIds.length !== 1 || dataSourceId || !availableDataSources.length) return
+    const metadata = getGameStore(gameIds[0]).getState().getData()?.metadata
+    if (!metadata) return
+    const ids = getSourceIds(
+      { ...metadata, dlsiteId: metadata.dlsiteId || findDlsiteId(metadata.relatedSites) },
+      availableDataSources
+    )
+    const selected = chooseSourceId(ids, dataSource || defaultDataSource)
+    if (selected) {
+      setDataSource(selected.source)
+      setDataSourceId(selected.id)
+    }
+  }, [
+    open,
+    gameIds,
+    dataSourceId,
+    availableDataSources,
+    dataSource,
+    defaultDataSource,
+    setDataSource,
+    setDataSourceId
+  ])
   const supportsScore = availableDataSources
     .find((source) => source.id === dataSource)
     ?.capabilities.includes('getGameScore')
