@@ -17,6 +17,7 @@ import { scraperManager, type GameMetadataAggregationResult } from '~/features/s
 import { ScraperError, logScraperError } from '~/features/scraper/errors'
 import { cacheDescriptionImages } from '~/features/scraper/services/descriptionImageCache'
 import { markSourceRecent } from '@appTypes/utils/basicInformation'
+import { mergeExtraInformation } from './extraMerge'
 
 type SupplementalMetadataField =
   | 'description'
@@ -329,12 +330,7 @@ export async function updateGameMetadata({
         : specificFields
 
     // Set default options
-    const {
-      overwriteExisting = true,
-      updateImages = true,
-      mergeStrategy = 'replace',
-      sourcesPriority = []
-    } = options
+    const { updateImages = true, mergeStrategy = 'replace', sourcesPriority = [] } = options
 
     // Image-related fields
     const imageFields = ['cover', 'background', 'logo', 'icon'] as const
@@ -566,31 +562,11 @@ export async function updateGameMetadata({
         if (mergeStrategy === 'replace' || !updatedMetadata.extra) {
           updatedMetadata.extra = baseMetadata.extra
         } else {
-          // Merge extra information
-          const extraMap = new Map()
-
-          // Add existing data first
-          if (updatedMetadata.extra) {
-            updatedMetadata.extra.forEach((e) => {
-              extraMap.set(e.key, e.value)
-            })
-          }
-
-          // Add new data according to the merge strategy
-          baseMetadata.extra.forEach((e) => {
-            if (!extraMap.has(e.key) || overwriteExisting) {
-              extraMap.set(e.key, e.value)
-            } else if (mergeStrategy === 'append') {
-              extraMap.set(e.key, [...extraMap.get(e.key), ...e.value])
-            } else if (mergeStrategy === 'merge') {
-              extraMap.set(e.key, Array.from(new Set([...extraMap.get(e.key), ...e.value])))
-            }
-          })
-
-          updatedMetadata.extra = Array.from(extraMap.entries()).map(([key, value]) => ({
-            key,
-            value
-          }))
+          updatedMetadata.extra = mergeExtraInformation(
+            updatedMetadata.extra,
+            baseMetadata.extra,
+            mergeStrategy
+          )
         }
       } else {
         // If the primary data source does not have extra information, it needs to be fetched
@@ -802,33 +778,13 @@ export async function updateGameMetadata({
               // Use first source's extra
               updatedMetadata.extra = extraInfo[0].extra
             } else {
-              // Merge all sources' extra
-              const extraMap = new Map()
-
-              // Add existing data first
-              if (updatedMetadata.extra) {
-                updatedMetadata.extra.forEach((e) => {
-                  extraMap.set(e.key, e.value)
-                })
-              }
-
-              // Add new data according to the merge strategy
               extraInfo.forEach((item) => {
-                item.extra.forEach((e) => {
-                  if (!extraMap.has(e.key) || overwriteExisting) {
-                    extraMap.set(e.key, e.value)
-                  } else if (mergeStrategy === 'append') {
-                    extraMap.set(e.key, [...extraMap.get(e.key), ...e.value])
-                  } else if (mergeStrategy === 'merge') {
-                    extraMap.set(e.key, Array.from(new Set([...extraMap.get(e.key), ...e.value])))
-                  }
-                })
+                updatedMetadata.extra = mergeExtraInformation(
+                  updatedMetadata.extra || [],
+                  item.extra,
+                  mergeStrategy
+                )
               })
-
-              updatedMetadata.extra = Array.from(extraMap.entries()).map(([key, value]) => ({
-                key,
-                value
-              }))
             }
           }
         }

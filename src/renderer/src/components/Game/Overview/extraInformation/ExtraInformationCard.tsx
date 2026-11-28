@@ -6,6 +6,7 @@ import { cn, copyWithToast } from '~/utils'
 import { FilterAdder } from '../../FilterAdder'
 import { ExtraInformationDialog } from './ExtraInformationDialog'
 import { SearchExtraInformationDialog } from './SearchExtraInformationDialog'
+import { filterCreditExtras } from '@appTypes/utils/basicInformation'
 
 export function ExtraInformationCard({
   gameId,
@@ -16,15 +17,16 @@ export function ExtraInformationCard({
 }): React.JSX.Element {
   const { t } = useTranslation('game')
   const [extra, setExtra] = useGameState(gameId, 'metadata.extra')
+  const visibleExtra = filterCreditExtras(extra)
   const [originalName] = useGameState(gameId, 'metadata.originalName')
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
 
   const handleCopyExtra = (): void => {
-    if (!extra || extra.length === 0) return
+    if (visibleExtra.length === 0) return
 
     copyWithToast(
-      extra
+      visibleExtra
         .map((item) => {
           // Combine arrays of values into comma-separated strings
           const valueStr = item.value.join(', ')
@@ -79,10 +81,10 @@ export function ExtraInformationCard({
       <SeparatorDashed />
 
       <div className={cn('grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm')}>
-        {!extra || extra.length === 0 ? (
+        {visibleExtra.length === 0 ? (
           <div className={cn('col-span-2')}>{t('detail.overview.extraInformation.empty')}</div>
         ) : (
-          extra.map((item, index) => (
+          visibleExtra.map((item, index) => (
             <React.Fragment key={index}>
               <div
                 className={cn('whitespace-nowrap select-none cursor-pointer')}

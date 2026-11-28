@@ -34,7 +34,7 @@ import { useConfigState } from '~/hooks'
 import { cn } from '~/utils'
 import { useGameMetadataUpdaterStore } from './store'
 import { getGameStore } from '~/stores/game/gameStoreFactory'
-import { chooseSourceId, findDlsiteId, getSourceIds } from '@appTypes/utils/basicInformation'
+import { selectUpdateSource, findDlsiteId, getSourceIds } from '@appTypes/utils/basicInformation'
 
 export function GameMetadataUpdaterDialog(): React.JSX.Element {
   const {
@@ -135,8 +135,8 @@ export function GameMetadataUpdaterDialog(): React.JSX.Element {
       { ...metadata, dlsiteId: metadata.dlsiteId || findDlsiteId(metadata.relatedSites) },
       availableDataSources
     )
-    const selected = chooseSourceId(ids, dataSource || defaultDataSource)
-    if (selected) {
+    const selected = selectUpdateSource(ids, defaultDataSource)
+    if (selected.id) {
       setDataSource(selected.source)
       setDataSourceId(selected.id)
     }

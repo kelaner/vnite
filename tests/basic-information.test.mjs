@@ -8,6 +8,26 @@ import {
   chooseSourceId,
   markSourceRecent
 } from '../src/types/utils/basicInformation.ts'
+import { selectUpdateSource, filterCreditExtras } from '../src/types/utils/basicInformation.ts'
+
+test('updates prefer the first displayed ID and fall back to the default source', () => {
+  const ids = [
+    { source: 'dlsite', name: 'DLsite', id: 'RJ123456' },
+    { source: 'steam', name: 'Steam', id: '1' }
+  ]
+  assert.deepEqual(selectUpdateSource(ids, 'steam'), { source: 'dlsite', id: 'RJ123456' })
+  assert.deepEqual(selectUpdateSource([], 'steam'), { source: 'steam', id: '' })
+})
+
+test('extra information excludes credit aliases while keeping other fields', () => {
+  const extra = [
+    { key: '作者', value: ['A'] },
+    { key: 'Illustrator', value: ['B'] },
+    { key: '声優', value: ['C'] },
+    { key: '音乐', value: ['D'] }
+  ]
+  assert.deepEqual(filterCreditExtras(extra), [extra[3]])
+})
 
 test('reads old multilingual credits and preserves unrelated fields when editing', () => {
   const extra = [

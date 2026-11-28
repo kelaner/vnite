@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { ipcManager } from '~/app/ipc'
 import { useConfigStore } from '~/stores'
 import { getGameStore } from '~/stores/game/gameStoreFactory'
-import { chooseSourceId, getSourceIds, findDlsiteId } from '@appTypes/utils/basicInformation'
+import { selectUpdateSource, getSourceIds, findDlsiteId } from '@appTypes/utils/basicInformation'
 
 export type DataSource = 'vndb' | 'igdb' | 'steam' | 'bangumi' | 'ymgal' | 'dlsite' | string
 
@@ -110,8 +110,8 @@ export const useGameAdderStore = create<GameAdderState>((set, get) => ({
             { ...metadata, dlsiteId: metadata.dlsiteId || findDlsiteId(metadata.relatedSites) },
             providers
           )
-          const selected = chooseSourceId(ids, draft.dataSource)
-          if (selected && !draft.dataSourceId) {
+          const selected = selectUpdateSource(ids, dataSource)
+          if (selected.id && !draft.dataSourceId) {
             updateDraft({ dataSource: selected.source, dataSourceId: selected.id })
             return
           }

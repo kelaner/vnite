@@ -36,6 +36,13 @@ export function getSourceIds(
 export function chooseSourceId(ids: SourceId[], preferred: string): SourceId | undefined {
   return ids.find((item) => item.source === preferred) || ids[0]
 }
+
+export function selectUpdateSource(
+  ids: SourceId[],
+  defaultSource: string
+): { source: string; id: string } {
+  return ids.length ? { source: ids[0].source, id: ids[0].id } : { source: defaultSource, id: '' }
+}
 export type CreditField = 'authors' | 'illustrators' | 'voiceActors'
 
 const aliases: Record<CreditField, string[]> = {
@@ -62,6 +69,12 @@ const aliases: Record<CreditField, string[]> = {
     '성우',
     'актор дубляжу'
   ]
+}
+
+export function filterCreditExtras(extra: Extra = []): Extra {
+  return extra.filter(
+    (item) => !Object.values(aliases).some((keys) => keys.includes(item.key.trim().toLowerCase()))
+  )
 }
 
 export function readCredits(extra: Extra = []): Record<CreditField, string[]> {

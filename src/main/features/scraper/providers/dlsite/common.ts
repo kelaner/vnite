@@ -8,6 +8,7 @@ import { createScraperFetch, readScraperJson } from '../../request'
 import { extractReleaseDateWithLibrary } from './i18n'
 import { DLsiteRatingResponse } from './types'
 import { getDlsiteMainImage } from './icon'
+import { extractDlsiteBackgrounds } from './background'
 
 const fetch = createScraperFetch()
 
@@ -416,27 +417,7 @@ export async function getGameBackgrounds(dlsiteId: string): Promise<string[]> {
       }
     })
 
-    const data = await response.text()
-    const $ = cheerio.load(data)
-    const screenshots: string[] = []
-
-    $('[data-src]').each((_, element) => {
-      let imgUrl = $(element).attr('data-src') || ''
-
-      if (imgUrl && imgUrl.startsWith('//')) {
-        imgUrl = `https:${imgUrl}`
-      }
-
-      if (
-        imgUrl &&
-        !screenshots.includes(imgUrl) &&
-        (imgUrl.includes('_img_main') || imgUrl.includes('_img_smp'))
-      ) {
-        screenshots.push(imgUrl)
-      }
-    })
-
-    return screenshots
+    return extractDlsiteBackgrounds(await response.text())
   } catch (error) {
     if (isHttpError(error, 404)) return []
     throw error
