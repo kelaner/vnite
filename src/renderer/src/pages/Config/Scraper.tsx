@@ -11,6 +11,7 @@ import { cn } from '~/utils'
 export function Scraper(): React.JSX.Element {
   const { t } = useTranslation('config')
   const [token, setToken] = useState('')
+  const [tokenVisible, setTokenVisible] = useState(false)
   const [tokenStatus, setTokenStatus] = useState<{
     available: boolean
     configured: boolean
@@ -36,6 +37,24 @@ export function Scraper(): React.JSX.Element {
       }
       setToken('')
       setTokenStatus(await window.electron.ipcRenderer.invoke('bangumi-token:get-status'))
+    } catch {
+      setTokenError(true)
+    } finally {
+      setTokenBusy(false)
+    }
+  }
+  const showToken = async (): Promise<void> => {
+    if (tokenVisible) {
+      setTokenVisible(false)
+      return
+    }
+    setTokenBusy(true)
+    setTokenError(false)
+    try {
+      if (tokenStatus?.configured && !token) {
+        setToken((await window.electron.ipcRenderer.invoke('bangumi-token:get')) || '')
+      }
+      setTokenVisible(true)
     } catch {
       setTokenError(true)
     } finally {
@@ -160,7 +179,7 @@ export function Scraper(): React.JSX.Element {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Input
-                type="password"
+                type={tokenVisible ? 'text' : 'password'}
                 autoComplete="off"
                 aria-label={t('scraper.bangumi.token')}
                 placeholder={t('scraper.bangumi.token')}
@@ -169,6 +188,13 @@ export function Scraper(): React.JSX.Element {
                 className="max-w-sm"
                 disabled={tokenBusy || !tokenStatus?.available}
               />
+              <Button
+                variant="outline"
+                disabled={tokenBusy || !tokenStatus?.available}
+                onClick={() => void showToken()}
+              >
+                {tokenVisible ? t('scraper.bangumi.hide') : t('scraper.bangumi.show')}
+              </Button>
               <Button
                 disabled={tokenBusy || !tokenStatus?.available || !token.trim()}
                 onClick={() => void updateToken('set')}

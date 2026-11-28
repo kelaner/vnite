@@ -39,6 +39,7 @@ export async function getBangumiToken(): Promise<string | null> {
 }
 
 export function setupBangumiTokenIPC(): void {
+  ipcManager.handle('bangumi-token:get', async () => getBangumiToken())
   ipcManager.handle('bangumi-token:get-status', async () => {
     const available = isStorageAvailable()
     try {

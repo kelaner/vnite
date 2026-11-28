@@ -156,7 +156,9 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
   const seriesTerm = i18next.t('scraper:dlsite.series', { lng: language })
 
   // Extract description, keep HTML but modify links to add target="_blank"
-  const descriptionElement = $('[itemprop="description"]')
+  const descriptionElement = $('[itemprop="description"]').length
+    ? $('[itemprop="description"]').first()
+    : $('.c-productContent').first().parent()
 
   // Find all links in the description element and add target="_blank" attribute
   descriptionElement.find('a').attr('target', '_blank')
@@ -235,24 +237,74 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
   // Handle remaining URLs starting with // in the description (for possible inline styles or other attributes)
   description = description.replace(/(src|href)="\/\//g, '$1="https://')
 
-  // Extract release date
+  // Extract release date from table rows and definition lists. DLsite changes the
+  // localized label markup between locales, so match the label/value pair by text.
   let releaseDate = ''
-  $('th').each((_, element) => {
-    const thText = $(element).text().trim()
-    if (thText.includes(releaseDateTerm)) {
-      const releaseDateText = $(element).next('td').text().trim()
-      releaseDate = extractReleaseDateWithLibrary(releaseDateText, language)
+  $('tr, dl').each((_, element) => {
+    const row = $(element)
+    const label = row.find('th, dt').first().text().trim()
+    if (label.includes(releaseDateTerm)) {
+      const value = row.find('td, dd').first().text().trim()
+      releaseDate = extractReleaseDateWithLibrary(value, language)
     }
   })
+  if (!releaseDate) {
+    $('th, dt').each((_, element) => {
+      const label = $(element).text().trim()
+      if (label.includes(releaseDateTerm)) {
+        const value = $(element).next('td, dd').text().trim()
+        releaseDate = extractReleaseDateWithLibrary(value, language)
+      }
+    })
+  }
 
   // Extract developer (producer)
-  const developer = $('.maker_name a').text().trim()
+  const maker = $(
+    '.c-productInfo__makerName, .maker_name a, .brand_name a, [itemprop="brand"] a'
+  ).first()
+  const developer = maker.text().trim()
   const developers = developer ? [developer] : []
-  const publishers = developers.length > 0 ? [...developers] : undefined
 
   // Extract tags and genres
   const tags: string[] = []
   const genres: string[] = []
+  const extra: { key: string; value: string[] }[] = []
+
+  $('.c-productInfo__key').each((_, element) => {
+    const label = $(element).text().trim()
+    const value = $(element).next('dd')
+    const values = value
+      .find('a')
+      .map((_, link) => $(link).text().trim())
+      .get()
+      .filter(Boolean)
+    if (label === '分类' || label === 'ジャンル' || label === 'Genre') tags.push(...values)
+    if (label === workTypeTerm) {
+      genres.push(...values)
+      tags.push(...values)
+    }
+    const roles: Record<string, string> = {
+      作者: '作者',
+      作家: '作者',
+      Author: '作者',
+      插画: 'illustration',
+      イラスト: 'illustration',
+      Illustration: 'illustration',
+      声优: 'voice',
+      声優: 'voice',
+      Voice: 'voice'
+    }
+    const role = roles[label]
+    if (role && values.length) {
+      extra.push({
+        key:
+          role === '作者'
+            ? label
+            : i18next.t(`scraper:extraMetadataFields.${role}`, { lng: language }),
+        value: values
+      })
+    }
+  })
 
   // Extract main genre tags
   $('.main_genre a').each((_, element) => {
@@ -290,7 +342,7 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
   })
 
   // Add producer site
-  const makerUrl = $('.maker_name a').attr('href')
+  const makerUrl = maker.attr('href')
   if (makerUrl && developer) {
     relatedSites.push({
       label: `${developer} (${i18next.t('scraper:dlsite.maker', { lng: language })})`,
@@ -320,10 +372,10 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
     releaseDate,
     description,
     developers,
-    publishers,
     genres: genres.length > 0 ? genres : undefined,
     relatedSites,
-    tags
+    tags: Array.from(new Set(tags)),
+    extra
   }
 }
 

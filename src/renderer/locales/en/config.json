@@ -467,6 +467,8 @@
       "loading": "Loading token status…",
       "unavailable": "Secure storage is unavailable on this device; the token cannot be saved.",
       "save": "Save",
+      "show": "Show",
+      "hide": "Hide",
       "clear": "Clear",
       "error": "Token operation failed. Please try again."
     },

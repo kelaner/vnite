@@ -73,6 +73,7 @@ type MainIpcEvents =
     }
   | {
       // Handler events (request-response communication from renderer to main)
+      'bangumi-token:get': () => string | null
       'bangumi-token:get-status': () => { available: boolean; configured: boolean }
       'bangumi-token:set': (token: string) => void
       'bangumi-token:clear': () => void
