@@ -32,10 +32,12 @@ export async function backupDatabase(targetPath: string, exclude?: string[]): Pr
 export async function restoreDatabase(sourcePath: string): Promise<void> {
   if (restoreInProgress) throw new Error('A database restore is already in progress')
   restoreInProgress = true
+  let databasesClosed = false
   try {
     const dataPath = getDataPath()
     // Stop all database operations before restore
     await baseDBManager.closeAllDatabases()
+    databasesClosed = true
     // Extract next to the data directory first so a failed restore does not wipe existing data
     const restorePath = `${dataPath}.restore-tmp`
     await fse.remove(restorePath)
@@ -43,16 +45,17 @@ export async function restoreDatabase(sourcePath: string): Promise<void> {
       await unzipFile(sourcePath, restorePath)
     } catch (error) {
       await fse.remove(restorePath)
-      baseDBManager.initAllDatabases()
       throw error
     }
-    await fse.remove(dataPath)
-    await fse.move(restorePath, dataPath)
+    const readyPath = `${dataPath}.restore-ready`
+    await fse.remove(readyPath)
+    await fse.move(restorePath, readyPath)
     eventBus.emit('db:restore-completed', { sourcePath }, { source: 'backup-service' })
     // Restart the application
     app.relaunch()
     app.exit()
   } catch (error) {
+    if (databasesClosed) baseDBManager.initAllDatabases()
     log.error('[DB] Error restoring database:', error)
     throw error
   } finally {

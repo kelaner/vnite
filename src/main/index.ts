@@ -5,6 +5,7 @@ import windowStateKeeper from 'electron-window-state'
 import { join } from 'path'
 import { baseDBManager, runDatabaseMigrations } from '~/core/database'
 import { startSync } from '~/features/database'
+import { applyPendingRestore } from './features/database/services/restore'
 import {
   getAppRootPath,
   getDataPath,
@@ -269,6 +270,7 @@ app.whenReady().then(async () => {
   // Setup scraper providers
   setupScraper()
 
+  await applyPendingRestore(getDataPath())
   baseDBManager.initAllDatabases()
   await runDatabaseMigrations(app.getVersion())
 
