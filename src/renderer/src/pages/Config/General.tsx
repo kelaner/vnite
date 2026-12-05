@@ -122,6 +122,18 @@ export function General(): React.JSX.Element {
           {/* Hide window after game start */}
           <ConfigItem
             hookType="config"
+            path="general.defaultGameDpiOverride"
+            title={t('general.defaultGameDpiOverride', {
+              defaultValue: 'Enable high DPI override for new games'
+            })}
+            description={t('general.defaultGameDpiOverrideDescription', {
+              defaultValue:
+                'Applies to newly added games. Windows settings are updated when the game is launched.'
+            })}
+            controlType="switch"
+          />
+          <ConfigItem
+            hookType="config"
             path="general.hideWindowAfterGameStart"
             title={t('general.hideWindowAfterGameStart')}
             description={t('general.hideWindowAfterGameStartDescription')}

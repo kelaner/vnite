@@ -37,6 +37,7 @@ export interface configDocs {
     quitToTray: boolean
     language: string
     hideWindowAfterGameStart: boolean
+    defaultGameDpiOverride: boolean
     showWindowAfterGameExit: boolean
     enableForegroundTimer: boolean
     enhancedProcessMonitoring: boolean
@@ -374,6 +375,7 @@ export const DEFAULT_CONFIG_VALUES: Readonly<configDocs> = {
     quitToTray: false,
     language: '',
     hideWindowAfterGameStart: true,
+    defaultGameDpiOverride: false,
     showWindowAfterGameExit: true,
     enableForegroundTimer: true,
     enhancedProcessMonitoring: false,

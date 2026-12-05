@@ -205,6 +205,9 @@ export async function addGameToDB({
         : Promise.resolve(null)
 
     const gameLocalDoc = JSON.parse(JSON.stringify(DEFAULT_GAME_LOCAL_VALUES))
+    gameLocalDoc.launcher.useDpiOverride = await ConfigDBManager.getConfigValue(
+      'general.defaultGameDpiOverride'
+    )
     gameLocalDoc._id = dbId
     gameLocalDoc.utils.markPath = dirPath ?? ''
     gameLocalDoc.utils.rootPath = inferRootPath(gameLocalDoc.utils.markPath, scanRoot)
@@ -402,6 +405,9 @@ export async function addGameToDBWithoutMetadata(
 
     // Create a new game local document with default values, deep copy to avoid mutation
     const gameLocalDoc = JSON.parse(JSON.stringify(DEFAULT_GAME_LOCAL_VALUES))
+    gameLocalDoc.launcher.useDpiOverride = await ConfigDBManager.getConfigValue(
+      'general.defaultGameDpiOverride'
+    )
     // Set the game local document properties
     gameLocalDoc._id = dbId
     gameLocalDoc.path.gamePath = gamePath ?? ''

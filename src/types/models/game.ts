@@ -167,6 +167,7 @@ export interface gameLocalDoc {
       monitorPath: string
     }
     useMagpie: boolean
+    useDpiOverride: boolean
   }
   utils: {
     markPath: string
@@ -201,7 +202,8 @@ export const DEFAULT_GAME_LOCAL_VALUES: Readonly<gameLocalDoc> = {
       monitorMode: 'folder',
       monitorPath: ''
     },
-    useMagpie: false
+    useMagpie: false,
+    useDpiOverride: true
   },
   utils: {
     markPath: '',

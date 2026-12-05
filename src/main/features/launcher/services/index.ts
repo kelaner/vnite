@@ -7,6 +7,7 @@ import { ipcManager } from '~/core/ipc'
 import { delay } from '~/utils'
 import { fileLauncher, scriptLauncher, urlLauncher } from './launcher'
 import { applyLauncherPreset } from './preset'
+import { applyDpiOverride } from './dpi'
 
 export async function launcherPreset(
   presetId: string,
@@ -23,6 +24,9 @@ export async function launcherPreset(
 export async function launcher(gameId: string): Promise<void> {
   try {
     const mode = await GameDBManager.getGameLocalValue(gameId, 'launcher.mode')
+    const gamePath = await GameDBManager.getGameLocalValue(gameId, 'path.gamePath')
+    const dpiOverride = await GameDBManager.getGameLocalValue(gameId, 'launcher.useDpiOverride')
+    await applyDpiOverride(gamePath, dpiOverride)
     const mainWindow = BrowserWindow.getAllWindows()[0]
     const hideWindowAfterGameStart = await ConfigDBManager.getConfigValue(
       'general.hideWindowAfterGameStart'

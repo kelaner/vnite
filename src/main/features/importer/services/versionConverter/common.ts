@@ -384,7 +384,8 @@ async function convertGame(gameId: string, gamePath: string): Promise<void> {
           monitorMode: launcher.scriptConfig.timerMode,
           monitorPath: launcher.scriptConfig.timerPath
         },
-        useMagpie: launcher.useMagpie
+        useMagpie: launcher.useMagpie,
+        useDpiOverride: true
       }
     }
 
@@ -572,6 +573,7 @@ async function convertConfig(basePath: string): Promise<void> {
       quitToTray: v2Config.general.quitToTray,
       language: '',
       hideWindowAfterGameStart: true,
+      defaultGameDpiOverride: false,
       showWindowAfterGameExit: true,
       enableForegroundTimer: true,
       enhancedProcessMonitoring: false,

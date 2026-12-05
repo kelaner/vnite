@@ -6,6 +6,7 @@ import { ipcManager } from '~/app/ipc'
 import { useLibrarybarStore } from '~/components/Librarybar/store'
 import {
   DropdownMenuGroup,
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuSeparator,
@@ -13,7 +14,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '~/components/ui/dropdown-menu'
-import { useConfigState, useGameLocalState, useGameState } from '~/hooks'
+import { useConfigLocalState, useConfigState, useGameLocalState, useGameState } from '~/hooks'
 import { useGameAdderStore } from '~/pages/GameAdder/store'
 import { RecalculateLastRunDateAlertDialog } from '../../Overview/Record/RecalculateLastRunDateAlertDialog'
 import { useGameDetailStore } from '../../store'
@@ -28,6 +29,15 @@ export function ManageMenu({
 }): React.JSX.Element {
   const { t } = useTranslation('game')
   const [gamePath] = useGameLocalState(gameId, 'path.gamePath')
+  const [launcherMode] = useGameLocalState(gameId, 'launcher.mode')
+  const [scriptCommands] = useGameLocalState(gameId, 'launcher.scriptConfig.command')
+  const [localeEmulatorPath] = useConfigLocalState('game.linkage.localeEmulator.path')
+  const [dpiOverride, setDpiOverride] = useGameLocalState(gameId, 'launcher.useDpiOverride')
+  const useLocale =
+    launcherMode === 'script' &&
+    !!localeEmulatorPath.trim() &&
+    scriptCommands?.length === 1 &&
+    scriptCommands[0] === '"' + localeEmulatorPath.trim() + '" "' + gamePath + '"'
   const [rootPath] = useGameLocalState(gameId, 'utils.rootPath')
   const [gameName] = useGameState(gameId, 'metadata.name')
   const [originalName] = useGameState(gameId, 'metadata.originalName')
@@ -59,6 +69,26 @@ export function ManageMenu({
           <DropdownMenuSubTrigger>{t('detail.manage.title')}</DropdownMenuSubTrigger>
           <DropdownMenuPortal>
             <DropdownMenuSubContent className="">
+              <DropdownMenuCheckboxItem
+                checked={useLocale}
+                onCheckedChange={async (checked) => {
+                  try {
+                    await ipcManager.invoke(
+                      'launcher:select-preset',
+                      checked ? 'le' : 'default',
+                      gameId
+                    )
+                  } catch (error) {
+                    toast.error(String(error))
+                  }
+                }}
+              >
+                {t('detail.localeLaunch', { defaultValue: 'Launch with locale emulator' })}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem checked={dpiOverride} onCheckedChange={setDpiOverride}>
+                {t('detail.dpiOverride', { defaultValue: 'Override high DPI scaling' })}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuSeparator />
               {/* Edit Game Logo */}
               {showLogo && (
                 <DropdownMenuItem
