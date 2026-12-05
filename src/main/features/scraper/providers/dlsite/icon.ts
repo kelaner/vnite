@@ -19,16 +19,25 @@ export async function getDlsiteIconUrl(
     return ''
   }
   const parts = parsed.pathname.split('/')
+  const fileName = parts.at(-1) || ''
+  const mainFileMatch = fileName.match(new RegExp(`^${workId}_img_main(?:_\\d+x\\d+)?\\.(?:jpg|jpeg|png|webp)$`, 'i'))
   if (
     parsed.protocol !== 'https:' ||
     parsed.hostname !== 'img.dlsite.jp' ||
-    !parsed.pathname.startsWith('/modpub/images2/work/') ||
-    ![workId + '_img_main.jpg', workId + '_img_main.webp'].includes(parts.at(-1) || '')
+    !(/^\/(?:modpub|resize)\/images2\/work\//i.test(parsed.pathname)) ||
+    !mainFileMatch
   )
     return ''
   parts[parts.length - 1] = workId + '_img_sam_mini.jpg'
-  parsed.pathname = parts.join('/')
+  const candidatePaths = [parts.join('/')]
+  if (parsed.pathname.startsWith('/resize/')) {
+    candidatePaths.push(parts.join('/').replace('/resize/', '/modpub/'))
+  }
   parsed.search = ''
-  const url = parsed.toString()
-  return (await exists(url)) ? url : ''
+  for (const candidatePath of candidatePaths) {
+    parsed.pathname = candidatePath
+    const url = parsed.toString()
+    if (await exists(url)) return url
+  }
+  return ''
 }

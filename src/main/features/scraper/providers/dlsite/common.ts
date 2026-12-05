@@ -9,18 +9,12 @@ import { extractReleaseDateWithLibrary } from './i18n'
 import { DLsiteRatingResponse } from './types'
 import { getDlsiteMainImage } from './icon'
 import { extractDlsiteBackgrounds } from './background'
+import { fetchDlsiteWorkPage } from './work-page'
+import { parseDlsiteSearchResults } from './search'
 
 const fetch = createScraperFetch()
 
 const ID_REGEX = /(rj|re|vj)\d{4,}/gi
-
-function buildDlsiteWorkUrl(dlsiteId: string, language?: string): string {
-  const localePart = language ? `?locale=${language}` : ''
-  if (dlsiteId.startsWith('VJ')) {
-    return `https://www.dlsite.com/pro/work/=/product_id/${dlsiteId}.html${localePart}`
-  }
-  return `https://www.dlsite.com/maniax/work/=/product_id/${dlsiteId}.html${localePart}`
-}
 
 export async function searchDlsiteGames(gameName: string, gamePath?: string): Promise<GameList> {
   const findIdInName = await ConfigDBManager.getConfigValue('game.scraper.dlsite.findIdInName')
@@ -65,37 +59,7 @@ export async function searchDlsiteGames(gameName: string, gamePath?: string): Pr
   })
 
   const data = await response.text()
-  const $ = cheerio.load(data)
-  const results: GameList = []
-
-  $('.search_result_img_box_inner').each((_, element) => {
-    // Get ID from data-list_item_product_id attribute
-    let id = $(element).attr('data-list_item_product_id') || ''
-
-    // If ID is not found, try to extract it from the link URL
-    if (!id) {
-      const href = $(element).find('a.work_thumb_inner').attr('href') || ''
-      const productIdMatch = href.match(/product_id\/([^.]+)\.html/)
-      id = productIdMatch ? productIdMatch[1] : ''
-    }
-
-    // Get game name
-    const nameElement = $(element).find('.work_name a')
-    const name = nameElement.attr('title') || nameElement.text().trim()
-
-    // Get developer
-    const developer = $(element).find('.maker_name a').text().trim()
-    const developers = developer ? [developer] : []
-
-    if (name && id) {
-      results.push({
-        id,
-        name,
-        releaseDate: '',
-        developers
-      })
-    }
-  })
+  const results = parseDlsiteSearchResults(data, gameName)
 
   console.log(`Search for "${gameName}" found ${results.length} results`)
   return results
@@ -126,31 +90,22 @@ export async function getDlsiteScore(identifier: ScraperIdentifier): Promise<num
 }
 
 export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata | null> {
-  // Try to access the work page
   const language = await getLanguage()
-  const url = buildDlsiteWorkUrl(dlsiteId, language)
-
-  let response: Response
   try {
-    response = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.7',
-        Cookie: `adultchecked=1; locale=${language}`
-      }
-    })
+    const page = await fetchDlsiteWorkPage(dlsiteId, language, fetch)
+    if (!page) return null
+    return parseDlsiteMetadataHtml(page.html, language, page.finalUrl)
   } catch (error) {
     if (isHttpError(error, 404)) return null
     throw error
   }
+}
 
-  const data = await response.text()
+function parseDlsiteMetadataHtml(data: string, language: string, url: string): GameMetadata {
   const $ = cheerio.load(data)
 
   // Extract basic information using Cheerio
-  const name = $('#work_name').text().trim()
+  const name = $('#work_name, [itemprop="name"], h1').first().text().trim()
   const originalName = name
 
   const workTypeTerm = i18next.t('scraper:dlsite.workType', { lng: language })
@@ -262,7 +217,7 @@ export async function getDlsiteMetadata(dlsiteId: string): Promise<GameMetadata 
 
   // Extract developer (producer)
   const maker = $(
-    '.c-productInfo__makerName, .maker_name a, .brand_name a, [itemprop="brand"] a'
+    '.c-productInfo__makerName, .maker_name a, .brand_name a, [itemprop="brand"] a, [itemprop="manufacturer"] a, [itemprop="author"] a'
   ).first()
   const developer = maker.text().trim()
   const developers = developer ? [developer] : []
@@ -399,25 +354,18 @@ export async function getDlsiteMetadataByName(gameName: string): Promise<GameMet
 
   // Use the first match
   const firstMatch = gameList[0]
-  return getDlsiteMetadata(firstMatch.id)
+  const metadata = await getDlsiteMetadata(firstMatch.id)
+  if (!metadata) return null
+  const expectedName = firstMatch.name.trim().normalize('NFKC').toLocaleLowerCase()
+  const actualName = metadata.name.trim().normalize('NFKC').toLocaleLowerCase()
+  return expectedName === actualName ? metadata : null
 }
 
 export async function getGameBackgrounds(dlsiteId: string): Promise<string[]> {
   try {
-    const url = buildDlsiteWorkUrl(dlsiteId)
     const language = await getLanguage()
-
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.7',
-        Cookie: `adultchecked=1; locale=${language}`
-      }
-    })
-
-    return extractDlsiteBackgrounds(await response.text())
+    const page = await fetchDlsiteWorkPage(dlsiteId, language, fetch)
+    return page ? extractDlsiteBackgrounds(page.html) : []
   } catch (error) {
     if (isHttpError(error, 404)) return []
     throw error
@@ -444,28 +392,18 @@ export async function getGameBackgroundsByName(gameName: string): Promise<string
 
 export async function getGameCover(dlsiteId: string): Promise<string> {
   try {
-    const url = buildDlsiteWorkUrl(dlsiteId)
     const language = await getLanguage()
-
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.7',
-        Cookie: `adultchecked=1; locale=${language}`
-      }
-    })
-
-    const data = await response.text()
-    const $ = cheerio.load(data)
+    const page = await fetchDlsiteWorkPage(dlsiteId, language, fetch)
+    if (!page) return ''
+    const $ = cheerio.load(page.html)
 
     // First try to find an image containing img_main
     let mainImg = ''
 
     // Search for all image elements
-    $('img[srcset], source[srcset], img[src]').each((_, element) => {
-      const srcset = $(element).attr('srcset') || $(element).attr('src') || ''
+    $('img[srcset], source[srcset], img[src], meta[property="og:image"]').each((_, element) => {
+      const srcset =
+        $(element).attr('srcset') || $(element).attr('src') || $(element).attr('content') || ''
       if (!mainImg) {
         mainImg = getDlsiteMainImage(srcset)
       }
@@ -477,7 +415,7 @@ export async function getGameCover(dlsiteId: string): Promise<string> {
     }
 
     // If no image containing img_main was found, get the list of background images
-    const screenshots = await getGameBackgrounds(dlsiteId)
+    const screenshots = extractDlsiteBackgrounds(page.html)
 
     // Use the first background image as cover
     if (screenshots.length > 0) {
@@ -511,22 +449,10 @@ export async function getGameCoverByName(gameName: string): Promise<string> {
 
 export async function checkGameExists(dlsiteId: string): Promise<boolean> {
   try {
-    const url = buildDlsiteWorkUrl(dlsiteId)
-
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        'Accept-Language': 'zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.7',
-        Cookie: `adultchecked=1; locale=ja`
-      }
-    })
-
-    // If the page loads successfully and doesn't contain error messages, the work is considered to exist
-    const data = await response.text()
+    const page = await fetchDlsiteWorkPage(dlsiteId, 'ja', fetch)
+    if (!page) return false
+    const data = page.html
     return (
-      response.ok &&
       !data.includes('該当作品はございません') &&
       !data.includes('作品は存在しません')
     )
