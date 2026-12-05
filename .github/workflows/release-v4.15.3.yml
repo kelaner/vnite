@@ -1,8 +1,8 @@
-name: Release v4.15.2
+name: Release v4.15.3
 on:
   push:
     tags:
-      - v4.15.2
+      - v4.15.3
 permissions:
   contents: write
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:native
-      - run: node --test --test-isolation=none tests
+      - run: node --test --test-isolation=none tests/*.test.mjs
       - run: pnpm exec tsx --test --test-isolation=none tests/dlsite-work-page.test.ts tests/dlsite-source-import.test.ts tests/dlsite-source-update.test.ts tests/dlsite-source-images.test.ts
       - run: pnpm run build
       - run: pnpm exec electron-builder --win --publish never
@@ -34,7 +34,7 @@ jobs:
         run: |
           $exe = Get-Item 'dist/win-unpacked/Vnite.exe'
           if ($exe.VersionInfo.ProductName -ne 'Vnite') { throw 'Unexpected product name' }
-          if ($exe.VersionInfo.ProductVersion -notlike '4.15.2*') { throw "Unexpected product version: $($exe.VersionInfo.ProductVersion)" }
+          if ($exe.VersionInfo.ProductVersion -notlike '4.15.3*') { throw "Unexpected product version: $($exe.VersionInfo.ProductVersion)" }
           $sourceIcon = Get-Item 'build/icon.ico'
           if ($sourceIcon.Length -lt 10000) { throw 'Application icon source is missing' }
           Add-Type -AssemblyName System.Drawing
@@ -42,12 +42,12 @@ jobs:
           if ($null -eq $icon) { throw 'Executable has no associated application icon' }
           if ($icon.Width -lt 16 -or $icon.Height -lt 16) { throw 'Executable icon resource is invalid' }
           $icon.Dispose()
-          $installer = Get-Item 'dist/vnite-4.15.2-setup.exe' -ErrorAction Stop
+          $installer = Get-Item 'dist/vnite-4.15.3-setup.exe' -ErrorAction Stop
           if ($installer.Length -lt 1000000) { throw 'Installer is unexpectedly small' }
           $installerVersion = $installer.VersionInfo.ProductVersion
-          if ($installerVersion -notlike '4.15.2*') { throw "Unexpected installer version: $installerVersion" }
+          if ($installerVersion -notlike '4.15.3*') { throw "Unexpected installer version: $installerVersion" }
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create $env:GITHUB_REF_NAME dist/vnite-4.15.2-setup.exe dist/vnite-4.15.2-setup.exe.blockmap dist/latest.yml --target $env:GITHUB_SHA --title 'Vnite 4.15.2 - DLsite source import' --notes 'Adds safe DLsite source import for existing games. Windows installer is unsigned.'
+        run: gh release create $env:GITHUB_REF_NAME dist/vnite-4.15.3-setup.exe dist/vnite-4.15.3-setup.exe.blockmap dist/latest.yml --target $env:GITHUB_SHA --title 'Vnite 4.15.3 - DLsite source import' --notes 'Adds safe DLsite source import for existing games. Windows installer is unsigned.'
