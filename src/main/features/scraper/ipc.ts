@@ -4,8 +4,76 @@ import { ipcManager } from '~/core/ipc'
 import { scraperManager } from './services'
 import { cacheDescriptionImages } from './services/descriptionImageCache'
 import { ScraperCapabilities } from './services/types'
+import { parseDlsiteSource } from './providers/dlsite/source-import'
+import { mergeSourceExtras, mergeSourceMetadata } from '../adder/services/dlsite-source-merge'
+import { saveSourceImages } from '../adder/services/dlsite-source-images'
+import { net } from 'electron'
+import { findDlsiteId } from '@appTypes/utils/basicInformation'
 
 export function setupScraperIPC(): void {
+  const pending = new Map<string, ReturnType<typeof parseDlsiteSource>>()
+  ipcManager.handle('scraper:dlsite-source-parse', async (_, gameId: string, html: string) => {
+    pending.delete(gameId)
+    const parsed = parseDlsiteSource(html)
+    const game = await GameDBManager.getGame(gameId)
+    const existing = game.metadata.dlsiteId || findDlsiteId(game.metadata.relatedSites)
+    if (existing && existing.trim().toUpperCase() !== parsed.id)
+      throw new Error('源码作品 ID 与游戏已有 DLsite ID 不一致')
+    pending.set(gameId, parsed)
+    return parsed
+  })
+  ipcManager.handle('scraper:dlsite-source-cancel', (_, gameId: string) => {
+    pending.delete(gameId)
+  })
+  ipcManager.handle(
+    'scraper:dlsite-source-update',
+    async (_, gameId: string, fields: string[], strategy: 'replace' | 'append' | 'merge') => {
+      if (!['replace', 'append', 'merge'].includes(strategy))
+        throw new Error('无效的源码合并规则')
+      const parsed = pending.get(gameId)
+      pending.delete(gameId)
+      if (!parsed) throw new Error('源码资料已失效，请重新粘贴')
+      const game = await GameDBManager.getGame(gameId)
+      const existing = game.metadata.dlsiteId || findDlsiteId(game.metadata.relatedSites)
+      if (existing && existing.trim().toUpperCase() !== parsed.id)
+        throw new Error('源码作品 ID 与游戏已有 DLsite ID 不一致')
+      const allowed = [
+        'name',
+        'originalName',
+        'releaseDate',
+        'description',
+        'developers',
+        'publishers',
+        'genres',
+        'platforms',
+        'tags',
+        'relatedSites'
+      ]
+      game.metadata = mergeSourceMetadata(
+        game.metadata,
+        parsed.metadata,
+        fields.filter((field) => allowed.includes(field)),
+        strategy
+      )
+      game.metadata.extra = mergeSourceExtras(
+        game.metadata.extra || [],
+        parsed.metadata.extra,
+        fields,
+        strategy
+      )
+      await GameDBManager.setGame(gameId, game)
+      return saveSourceImages(
+        parsed.images,
+        fields,
+        async (url) => {
+          const response = await net.fetch(url, { redirect: 'error', credentials: 'omit' })
+          if (!response.ok) throw new Error(`Image download failed: ${response.status}`)
+          return Buffer.from(await response.arrayBuffer())
+        },
+        async (type, data) => GameDBManager.setGameImage(gameId, type, data)
+      )
+    }
+  )
   ipcManager.handle('scraper:search-games', async (_, dataSource: string, gameName: string) => {
     return await scraperManager.searchGames(dataSource, gameName)
   })

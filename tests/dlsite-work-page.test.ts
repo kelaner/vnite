@@ -2,7 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fetchDlsiteWorkPage } from '../src/main/features/scraper/providers/dlsite/work-page'
 import { parseDlsiteSearchResults } from '../src/main/features/scraper/providers/dlsite/search'
-import { getDlsiteIconUrl } from '../src/main/features/scraper/providers/dlsite/icon'
+import { getDlsiteIconUrl, getDlsiteMainImage } from '../src/main/features/scraper/providers/dlsite/icon'
+import { extractDlsiteBackgrounds } from '../src/main/features/scraper/providers/dlsite/background'
+
+test('does not treat the DLsite placeholder as a background', () => {
+  assert.deepEqual(extractDlsiteBackgrounds('<img src="https://www.dlsite.com/images/web/home/no_img_main.gif">'), [])
+})
+
+test('ignores placeholder and other works when looking for the requested cover', () => {
+  assert.equal(getDlsiteMainImage('https://www.dlsite.com/images/web/home/no_img_main.gif', 'RJ01771500'), '')
+  assert.equal(getDlsiteMainImage('https://img.dlsite.jp/RJ99999999_img_main.jpg', 'RJ01771500'), '')
+  assert.equal(getDlsiteMainImage('//img.dlsite.jp/RJ01771500_img_main.webp', 'RJ01771500'), 'https://img.dlsite.jp/RJ01771500_img_main.webp')
+})
 
 test('ranks the exact Japanese game title first and keeps its product link ID', () => {
   const results = parseDlsiteSearchResults(`
@@ -31,6 +42,14 @@ test('follows a DLsite section redirect and rejects content for another work', a
     text: async () => '<h1 id="work_name">別作品</h1>'
   }) as Response)
   assert.equal(wrongWork, null)
+})
+
+test('uses the canonical work URL when Electron reports the original URL', async () => {
+  const page = await fetchDlsiteWorkPage('RJ01771500', 'ja', async (url) => ({
+    url,
+    text: async () => '<link rel="canonical" href="https://www.dlsite.com/aix/work/=/product_id/RJ01771500.html"><h1>ノエルと明けない迷宮</h1>'
+  }) as Response)
+  assert.equal(page?.section, 'aix')
 })
 
 test('derives the work icon from a DLsite resized main image URL', async () => {

@@ -1,3 +1,5 @@
+import * as cheerio from 'cheerio'
+
 export type DlsiteWorkPage = {
   requestedUrl: string
   finalUrl: string
@@ -22,8 +24,9 @@ export async function fetchDlsiteWorkPage(
       Cookie: `adultchecked=1; locale=${language}`
     }
   })
-  const finalUrl = response.url || requestedUrl
   const html = await response.text()
+  const canonical = cheerio.load(html)('link[rel="canonical"]').attr('href')
+  const finalUrl = canonical || response.url || requestedUrl
   const finalPage = new URL(finalUrl)
   const finalWorkId = finalPage.pathname.match(/product_id\/([^.]+)\.html/i)?.[1]
   if (

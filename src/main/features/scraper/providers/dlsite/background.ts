@@ -12,6 +12,7 @@ export function extractDlsiteBackgrounds(html: string): string[] {
     if (url.startsWith('//')) url = `https:${url}`
     if (
       url &&
+      !url.includes('no_img_main') &&
       (url.includes('_img_main') ||
         url.includes('_img_smp') ||
         node.is('.c-productContent__file a[href]')) &&

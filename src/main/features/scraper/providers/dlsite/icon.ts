@@ -1,8 +1,17 @@
-export function getDlsiteMainImage(srcset: string): string {
+export function getDlsiteMainImage(srcset: string, workId?: string): string {
   const candidate = srcset
     .split(',')
     .map((item) => item.trim().split(/\s+/)[0])
-    .find((url) => url.includes('_img_main'))
+    .find((url) => {
+      if (!url.includes('_img_main') || url.includes('no_img_main')) return false
+      if (!workId) return true
+      try {
+        const pathname = new URL(url, 'https://www.dlsite.com').pathname
+        return pathname.split('/').at(-1)?.toUpperCase().startsWith(`${workId.trim().toUpperCase()}_IMG_MAIN`) ?? false
+      } catch {
+        return false
+      }
+    })
   return candidate?.startsWith('//') ? `https:${candidate}` : candidate || ''
 }
 

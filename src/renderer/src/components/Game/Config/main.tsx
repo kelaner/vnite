@@ -13,11 +13,13 @@ import { cn } from '~/utils'
 import { useGameDetailStore } from '../store'
 import { CollectionMenu } from './CollectionMenu'
 import { ManageMenu } from './ManageMenu'
+import { DlsiteSourceDialog } from './ManageMenu/DlsiteSourceDialog'
 
 export function Config({ gameId }: { gameId: string }): React.JSX.Element {
   const { t } = useTranslation('game')
 
   const [isAddCollectionDialogOpen, setIsAddCollectionDialogOpen] = React.useState(false)
+  const [isDlsiteSourceOpen, setIsDlsiteSourceOpen] = React.useState(false)
   const setIsInformationDialogOpen = useGameDetailStore((s) => s.setIsInformationDialogOpen)
   const openPropertiesDialog = useGameDetailStore((state) => state.openPropertiesDialog)
 
@@ -37,6 +39,7 @@ export function Config({ gameId }: { gameId: string }): React.JSX.Element {
           <ManageMenu
             gameId={gameId}
             openInformationEditorDialog={() => setIsInformationDialogOpen(true)}
+            openDlsiteSourceDialog={() => setIsDlsiteSourceOpen(true)}
           />
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openPropertiesDialog()}>
@@ -44,6 +47,7 @@ export function Config({ gameId }: { gameId: string }): React.JSX.Element {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <DlsiteSourceDialog gameId={gameId} open={isDlsiteSourceOpen} close={() => setIsDlsiteSourceOpen(false)} />
 
       {isAddCollectionDialogOpen && (
         <AddCollectionDialog gameIds={[gameId]} setIsOpen={setIsAddCollectionDialogOpen} />

@@ -22,10 +22,12 @@ import { DeleteGameAlert } from './DeleteGameAlert'
 
 export function ManageMenu({
   gameId,
-  openInformationEditorDialog
+  openInformationEditorDialog,
+  openDlsiteSourceDialog
 }: {
   gameId: string
   openInformationEditorDialog: () => void
+  openDlsiteSourceDialog: () => void
 }): React.JSX.Element {
   const { t } = useTranslation('game')
   const [gamePath] = useGameLocalState(gameId, 'path.gamePath')
@@ -125,6 +127,9 @@ export function ManageMenu({
               {/* Mark as NSFW */}
               <DropdownMenuItem onClick={() => setNsfw(!nsfw)}>
                 {nsfw ? t('detail.manage.unmarkNSFW') : t('detail.manage.markNSFW')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={openDlsiteSourceDialog}>
+                {t('detail.manage.dlsiteSource', { defaultValue: 'Update from DLsite source' })}
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />

@@ -11,7 +11,6 @@ import { getDlsiteMainImage } from './icon'
 import { extractDlsiteBackgrounds } from './background'
 import { fetchDlsiteWorkPage } from './work-page'
 import { parseDlsiteSearchResults } from './search'
-
 const fetch = createScraperFetch()
 
 const ID_REGEX = /(rj|re|vj)\d{4,}/gi
@@ -405,7 +404,7 @@ export async function getGameCover(dlsiteId: string): Promise<string> {
       const srcset =
         $(element).attr('srcset') || $(element).attr('src') || $(element).attr('content') || ''
       if (!mainImg) {
-        mainImg = getDlsiteMainImage(srcset)
+        mainImg = getDlsiteMainImage(srcset, dlsiteId)
       }
     })
 
@@ -415,7 +414,14 @@ export async function getGameCover(dlsiteId: string): Promise<string> {
     }
 
     // If no image containing img_main was found, get the list of background images
-    const screenshots = extractDlsiteBackgrounds(page.html)
+    const workId = dlsiteId.trim().toUpperCase()
+    const screenshots = extractDlsiteBackgrounds(page.html).filter((url) => {
+      try {
+        return new URL(url).pathname.split('/').at(-1)?.toUpperCase().startsWith(`${workId}_IMG_SMP`)
+      } catch {
+        return false
+      }
+    })
 
     // Use the first background image as cover
     if (screenshots.length > 0) {

@@ -267,6 +267,20 @@ type MainIpcEvents =
       'toolbox:remove-tool': (toolId: string) => void
 
       'scraper:search-games': (dataSource: string, gameName: string) => GameList
+      'scraper:dlsite-source-parse': (
+        gameId: string,
+        html: string
+      ) => {
+        id: string
+        metadata: GameMetadata
+        images: { cover: string[]; background: string[]; icon: string[] }
+      }
+      'scraper:dlsite-source-cancel': (gameId: string) => void
+      'scraper:dlsite-source-update': (
+        gameId: string,
+        fields: string[],
+        strategy: 'replace' | 'append' | 'merge'
+      ) => string[]
       'scraper:check-game-exists': (dataSource: string, identifier: ScraperIdentifier) => boolean
       'scraper:get-game-metadata': (
         dataSource: string,
